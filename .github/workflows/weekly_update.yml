@@ -1,0 +1,45 @@
+name: Weekly GrainCast Live Update
+
+on:
+  schedule:
+    # Runs every Sunday at 11:00 PM IST (17:30 UTC)
+    - cron: "30 17 * * 0"
+  workflow_dispatch: # Lets you trigger it manually from GitHub Actions tab
+
+permissions:
+  contents: write
+
+jobs:
+  update-graincast:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run live weekly pipeline
+        env:
+          CEDA_API_KEY: ${{ secrets.CEDA_API_KEY }}
+        run: python src/run_live_pipeline.py
+
+      - name: Commit and push updated data & artifacts
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/raw/ceda_api_paddy_tn.csv data/processed/ models/ reports/figures/
+          if git diff --cached --quiet; then
+            echo "No new changes to commit."
+          else
+            git commit -m "chore: weekly live CEDA paddy price & forecast update"
+            git push
+          fi
